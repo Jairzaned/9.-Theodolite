@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Theodolite Surveying & Bubble Sensitivity</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for Error Visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- MathJax for Beautiful Equations -->
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['\\(', '\\)']],
+                displayMath: [['\\[', '\\]']]
+            },
+            svg: {
+                fontCache: 'global'
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        .code-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-panel-hover:hover {
+            border-color: rgba(59, 130, 246, 0.4);
+            box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.1);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        canvas {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col custom-scrollbar bg-slate-950 text-slate-100">
+
+    <!-- Top Header -->
+    <header class="glass-panel sticky top-0 z-50 border-b border-slate-800 bg-slate-900/80 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i class="fa-solid me-0 fa-crosshairs text-xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-white tracking-tight leading-none">Theodolite Mechanics & Bubble Sensitivity</h1>
+                    <p class="text-xs text-slate-400 mt-1">Interactive Civil Engineering Surveying Guide</p>
+                </div>
+            </div>
+
+            <!-- Tab Navigation Buttons -->
+            <nav class="flex items-center space-x-1 sm:space-x-2 bg-slate-950/60 p-1.5 rounded-xl border border-slate-800 text-xs sm:text-sm font-medium">
+                <button onclick="switchTab('geometry')" id="tab-geometry" class="tab-btn px-3 py-1.5 rounded-lg transition-all text-blue-400 bg-blue-500/10 border border-blue-500/30 font-semibold shadow-sm">
+                    <i class="fa-solid fa-compass-drafting mr-1.5"></i>Axes Geometry
+                </button>
+                <button onclick="switchTab('errors')" id="tab-errors" class="tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+                    <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Circle Errors
+                </button>
+                <button onclick="switchTab('bubble')" id="tab-bubble" class="tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+                    <i class="fa-solid fa-glass-water mr-1.5"></i>Bubble Sensitivity
+                </button>
+                <button onclick="switchTab('calculator')" id="tab-calculator" class="tab-btn px-3 py-1.5 rounded-lg transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+                    <i class="fa-solid fa-calculator mr-1.5"></i>Formula Reference
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- SECTION 1: AXES GEOMETRY -->
+        <section id="section-geometry" class="tab-content block space-y-6">
+            <!-- Summary Banner -->
+            <div class="glass-panel p-6 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-blue-950/40">
+                <div class="max-w-3xl">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 mb-3">
+                        <i class="fa-solid fa-microscope text-xs"></i> Fundamental Geometry
+                    </span>
+                    <h2 class="text-2xl font-bold text-white tracking-tight mb-2">Theodolite Axes & Instrumental Center</h2>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        A total station or standard theodolite relies on three mutually perpendicular axes intersecting at a single spatial node known as the <strong class="text-blue-400">Instrumental Center</strong>. Any deviation from these geometric relationships introduces systematic horizontal and vertical angular errors.
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Interactive 3D/2D Diagram Canvas -->
+                <div class="lg:col-span-7 glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-cube text-blue-400"></i> Interactive Axis Visualizer
+                            </h3>
+                            <span class="text-xs text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-md">Drag to Rotate | Scroll to Zoom</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-4">Observe how the 3 fundamental axes align perpendicular to each other at the central focal point.</p>
+                        
+                        <div class="relative bg-slate-950/80 rounded-xl border border-slate-800 overflow-hidden h-[360px] flex items-center justify-center">
+                            <canvas id="geometryCanvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+                            
+                            <!-- Overlay Axis Info Badges -->
+                            <div class="absolute top-3 left-3 flex flex-col gap-1.5 text-[11px] font-mono">
+                                <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded backdrop-blur">
+                                    <i class="fa-solid fa-arrows-up-down text-emerald-400 mr-1"></i>Vertical Axis (Azimuth)
+                                </span>
+                                <span class="bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-0.5 rounded backdrop-blur">
+                                    <i class="fa-solid fa-arrows-left-right text-rose-400 mr-1"></i>Horizontal Axis (Trunnion)
+                                </span>
+                                <span class="bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded backdrop-blur">
+                                    <i class="fa-solid fa-eye text-cyan-400 mr-1"></i>Line of Sight (Collimation)
+                                </span>
+                            </div>
+
+                            <button onclick="resetGeometryCamera()" class="absolute bottom-3 right-3 text-xs bg-slate-800/90 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+                                <i class="fa-solid fa-rotate-left mr-1"></i>Reset View
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Angle Controls -->
+                    <div class="mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Telescope Altitude (\( \alpha \))</label>
+                            <input type="range" id="geo-elevation" min="-60" max="60" value="20" class="w-full accent-cyan-500 bg-slate-800 rounded">
+                            <div class="text-right text-[11px] text-cyan-400 code-font mt-0.5"><span id="geo-elevation-val">20</span>°</div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Azimuth Rotation (\( \beta \))</label>
+                            <input type="range" id="geo-azimuth" min="0" max="360" value="45" class="w-full accent-emerald-500 bg-slate-800 rounded">
+                            <div class="text-right text-[11px] text-emerald-400 code-font mt-0.5"><span id="geo-azimuth-val">45</span>°</div>
+                        </div>
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-xs font-medium text-slate-400 mb-1">Trunnion Tilt (\( e \))</label>
+                            <input type="range" id="geo-tilt" min="-15" max="15" value="0" class="w-full accent-rose-500 bg-slate-800 rounded">
+                            <div class="text-right text-[11px] text-rose-400 code-font mt-0.5"><span id="geo-tilt-val">0</span>°</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Theory Cards -->
+                <div class="lg:col-span-5 space-y-4 flex flex-col justify-between">
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-800 space-y-3">
+                        <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-indigo-400"></i> The 3 Fundamental Conditions
+                        </h3>
+                        <p class="text-xs text-slate-400">For accurate angular readings, a adjusted instrument must fulfill three geometric requirements:</p>
+                        
+                        <div class="space-y-2.5">
+                            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800/80 flex items-start gap-3">
+                                <div class="w-7 h-7 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0 text-xs font-bold">1</div>
+                                <div>
+                                    <h4 class="text-xs font-semibold text-slate-200">Line of Sight ⊥ Horizontal Axis</h4>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">The collimation axis must trace a vertical plane as the telescope tilts vertically.</p>
+                                </div>
+                            </div>
+
+                            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800/80 flex items-start gap-3">
+                                <div class="w-7 h-7 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 text-xs font-bold">2</div>
+                                <div>
+                                    <h4 class="text-xs font-semibold text-slate-200">Horizontal Axis ⊥ Vertical Axis</h4>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">The trunnion axis must lie horizontally so the telescope rotates in a true vertical plane.</p>
+                                </div>
+                            </div>
+
+                            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800/80 flex items-start gap-3">
+                                <div class="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-xs font-bold">3</div>
+                                <div>
+                                    <h4 class="text-xs font-semibold text-slate-200">Vertical Axis ⊥ Plate Level Axis</h4>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">The azimuth axis must be vertical when the plate level bubble is centered.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Instrumental Center Highlight -->
+                    <div class="glass-panel p-4 rounded-2xl border border-indigo-500/20 bg-indigo-950/20 text-xs space-y-2">
+                        <div class="flex items-center gap-2 font-semibold text-indigo-300">
+                            <i class="fa-solid fa-bullseye text-indigo-400"></i> The Instrumental Center Point
+                        </div>
+                        <p class="text-slate-300 leading-relaxed text-[11px]">
+                            The unique point of intersection of the line of collimation, the horizontal axis, and the vertical axis is called the <strong class="text-white">Instrumental Center</strong>. The position of all measured horizontal and vertical angles refers directly to this center point.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: CIRCLE ERRORS -->
+        <section id="section-errors" class="tab-content hidden space-y-6">
+            <!-- Header Banner -->
+            <div class="glass-panel p-6 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-rose-950/30">
+                <div class="max-w-3xl">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 mb-3">
+                        <i class="fa-solid fa-bug text-xs"></i> Systematic Maladjustment Errors
+                    </span>
+                    <h2 class="text-2xl font-bold text-white tracking-tight mb-2">Errors in Horizontal Circle Readings</h2>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        When theodolite axes are misaligned, pointing the telescope upwards or downwards introduces systematic error (\( E \)) into the horizontal circle reading. The magnitude of error scales with the angle of elevation (\( \alpha \)).
+                    </p>
+                </div>
+            </div>
+
+            <!-- Error Cards & Formulas -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Collimation Error Card -->
+                <div class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-cyan-400 uppercase tracking-wider">Error Source 1</span>
+                            <span class="text-xs bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 px-2 py-0.5 rounded">Collimation Error</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-white">Line of Sight not Perpendicular to Horizontal Axis</h3>
+                        <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                            When the line of sight deviates from \( 90^\circ \) to the horizontal axis by an angular amount \( e \), the error in horizontal reading amplifies with high sight angles according to a secant curve.
+                        </p>
+                        
+                        <!-- Formula Display -->
+                        <div class="my-4 p-4 rounded-xl bg-slate-950 border border-slate-800 text-center overflow-x-auto overflow-y-hidden custom-scrollbar">
+                            <div class="text-slate-400 text-xs mb-1">Collimation Error Formula</div>
+                            <div class="text-lg text-cyan-300 font-bold py-2">
+                                \[ E_{\text{collimation}} = e \cdot \sec(\alpha) \]
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-1">where \( e \) = axis misalignment error, \( \alpha \) = vertical altitude angle</div>
+                        </div>
+                    </div>
+
+                    <div class="text-xs text-slate-400 bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+                        <i class="fa-solid fa-circle-info text-cyan-400 mr-1"></i> <strong>Note:</strong> Since \( \sec(0^\circ) = 1 \), at horizontal sight lines (\( \alpha = 0^\circ \)), the horizontal error equals the angular deviation \( e \). As \( \alpha \to 90^\circ \), the error approaches infinity.
+                    </div>
+                </div>
+
+                <!-- Trunnion Axis Error Card -->
+                <div class="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-rose-400 uppercase tracking-wider">Error Source 2</span>
+                            <span class="text-xs bg-rose-500/10 text-rose-300 border border-rose-500/20 px-2 py-0.5 rounded">Trunnion Axis Error</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-white">Horizontal Axis not Perpendicular to Vertical Axis</h3>
+                        <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                            When the horizontal axis (trunnion axis) is inclined by an angle \( e \) from true horizontal, elevating the telescope causes the line of sight to swing out of the vertical plane by a tangent component.
+                        </p>
+                        
+                        <!-- Formula Display -->
+                        <div class="my-4 p-4 rounded-xl bg-slate-950 border border-slate-800 text-center overflow-x-auto overflow-y-hidden custom-scrollbar">
+                            <div class="text-slate-400 text-xs mb-1">Trunnion Axis Error Formula</div>
+                            <div class="text-lg text-rose-300 font-bold py-2">
+                                \[ E_{\text{trunnion}} = e \cdot \tan(\alpha) \]
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-1">where \( e \) = trunnion axis tilt angle, \( \alpha \) = vertical angle</div>
+                        </div>
+                    </div>
+
+                    <div class="text-xs text-slate-400 bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+                        <i class="fa-solid fa-circle-info text-rose-400 mr-1"></i> <strong>Note:</strong> At \( \alpha = 0^\circ \) (horizontal level), \( \tan(0^\circ) = 0 \), so trunnion axis error has <em>zero effect</em> on horizontal readings. Effect increases steeply at high elevation angles.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Error Magnitude Interactive Simulator -->
+            <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-sliders text-amber-400"></i> Interactive Error Sensitivity Simulator
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Adjust vertical altitude angle (\( \alpha \)) and alignment deviation (\( e \)) to observe angular error propagation.</p>
+                    </div>
+
+                    <!-- Input Controls -->
+                    <div class="flex flex-wrap items-center gap-4">
+                        <div class="bg-slate-950 px-3 py-2 rounded-xl border border-slate-800 flex items-center gap-2">
+                            <label class="text-xs font-semibold text-slate-300">Tilt Error (\( e \)):</label>
+                            <input type="number" id="sim-e-sec" value="20" min="0" max="300" step="1" class="w-16 bg-slate-800 border border-slate-700 text-white rounded px-2 py-1 text-xs code-font text-center focus:outline-none focus:border-blue-500">
+                            <span class="text-xs text-slate-400">arcsec (")</span>
+                        </div>
+                        <div class="bg-slate-950 px-3 py-2 rounded-xl border border-slate-800 flex items-center gap-2">
+                            <label class="text-xs font-semibold text-slate-300">Altitude Angle (\( \alpha \)):</label>
+                            <input type="range" id="sim-alpha-slider" min="0" max="85" value="45" class="w-28 accent-amber-500 bg-slate-800 rounded">
+                            <span id="sim-alpha-val" class="text-xs text-amber-400 code-font font-bold w-8 text-right">45°</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                    <!-- Dynamic Chart Visualization -->
+                    <div class="lg:col-span-7 bg-slate-950/80 p-4 rounded-xl border border-slate-800 h-[300px] relative">
+                        <canvas id="errorChartCanvas"></canvas>
+                    </div>
+
+                    <!-- Computed Output Metrics -->
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="p-4 rounded-xl bg-slate-900 border border-cyan-500/30">
+                            <div class="text-xs text-cyan-400 font-semibold uppercase tracking-wide">Collimation Horizontal Error</div>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <span class="text-2xl font-bold font-mono text-cyan-300" id="res-err-collimation">28.28"</span>
+                                <span class="text-[10px] text-slate-400 bg-slate-950 px-2 py-1 rounded border border-slate-800">Formula: \( e \cdot \sec(\alpha) \)</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-2">
+                                At \( \alpha = \) <span class="sim-alpha-text font-mono font-bold text-slate-300">45</span>\(^\circ\), factor \( \sec(\alpha) = \) <span id="factor-sec" class="font-mono font-bold text-slate-300">1.414</span>. Total error increment = <span id="inc-sec" class="text-cyan-400 font-mono font-bold">+8.28"</span>.
+                            </p>
+                        </div>
+
+                        <div class="p-4 rounded-xl bg-slate-900 border border-rose-500/30">
+                            <div class="text-xs text-rose-400 font-semibold uppercase tracking-wide">Trunnion Axis Horizontal Error</div>
+                            <div class="flex items-baseline justify-between mt-1">
+                                <span class="text-2xl font-bold font-mono text-rose-300" id="res-err-trunnion">20.00"</span>
+                                <span class="text-[10px] text-slate-400 bg-slate-950 px-2 py-1 rounded border border-slate-800">Formula: \( e \cdot \tan(\alpha) \)</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-2">
+                                At \( \alpha = \) <span class="sim-alpha-text font-mono font-bold text-slate-300">45</span>\(^\circ\), factor \( \tan(\alpha) = \) <span id="factor-tan" class="font-mono font-bold text-slate-300">1.000</span>. Total error = <span id="inc-tan" class="text-rose-400 font-mono font-bold">20.00"</span>.
+                            </p>
+                        </div>
+
+                        <div class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-emerald-300 text-xs">
+                            <i class="fa-solid fa-shield-halved mr-1.5 text-emerald-400"></i>
+                            <strong>Elimination Technique:</strong> Taking double-sight readings in Face Left (FL) and Face Right (FR) modes and averaging them completely cancels out both collimation and trunnion axis errors!
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: BUBBLE SENSITIVITY -->
+        <section id="section-bubble" class="tab-content hidden space-y-6">
+            <!-- Header Banner -->
+            <div class="glass-panel p-6 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/30">
+                <div class="max-w-3xl">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-3">
+                        <i class="fa-solid fa-glass-water text-xs"></i> Level Tube Physics
+                    </span>
+                    <h2 class="text-2xl font-bold text-white tracking-tight mb-2">Bubble Tube Sensitivity & Radius of Curvature</h2>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        <strong>Bubble Sensitivity</strong> (\( \alpha'' \)) is defined as the angle in arcseconds subtended at the center of curvature by an arc length equal to one division (\( d \)) of the level tube scale. A larger radius of curvature (\( R \)) results in a more sensitive level bubble.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Visual Geometry & Interactive Bubble Tube -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Interactive Bubble Tube Canvas -->
+                <div class="lg:col-span-7 glass-panel p-5 rounded-2xl border border-slate-800 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-compass text-emerald-400"></i> Level Tube & Sight Line Visualizer
+                        </h3>
+                        <span class="text-xs text-slate-400 bg-slate-800 px-2 py-1 rounded">Interactive Model</span>
+                    </div>
+
+                    <!-- Level Tube Graphic Container -->
+                    <div class="bg-slate-950 rounded-xl border border-slate-800 p-4 space-y-3">
+                        <div class="text-xs text-slate-400 flex justify-between items-center">
+                            <span>Level Tube Curvature Geometry (\( R = \text{Radius} \))</span>
+                            <span class="text-emerald-400 font-mono" id="bubble-readout-angle">θ = 20.6"</span>
+                        </div>
+                        
+                        <!-- Level Tube & Staff Ray Canvas -->
+                        <div class="h-[260px] relative w-full overflow-hidden rounded-lg border border-slate-800 bg-slate-900/60">
+                            <canvas id="bubbleCanvas" class="w-full h-full"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Controls for Bubble Model -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-900/80 p-4 rounded-xl border border-slate-800">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Target Distance (\( D \))</label>
+                            <div class="flex items-center gap-2">
+                                <input type="range" id="bubble-dist-slider" min="20" max="250" value="100" class="w-full accent-emerald-500 bg-slate-800 rounded">
+                                <span id="bubble-dist-val" class="text-xs text-emerald-400 font-mono font-bold w-12">100 m</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Bubble Shift (\( n \) divisions)</label>
+                            <div class="flex items-center gap-2">
+                                <input type="range" id="bubble-shift-slider" min="0" max="10" step="0.5" value="3" class="w-full accent-emerald-500 bg-slate-800 rounded">
+                                <span id="bubble-shift-val" class="text-xs text-emerald-400 font-mono font-bold w-10">3.0</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Division Size (\( d \))</label>
+                            <div class="flex items-center gap-2">
+                                <select id="bubble-d-select" class="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded px-2 py-1.5 focus:outline-none focus:border-emerald-500">
+                                    <option value="2">2.0 mm (Standard)</option>
+                                    <option value="2.5">2.5 mm</option>
+                                    <option value="1.5">1.5 mm</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bubble Formulas & Key Relationships -->
+                <div class="lg:col-span-5 space-y-4">
+                    <!-- Derivation Card -->
+                    <div class="glass-panel p-5 rounded-2xl border border-slate-800 space-y-4">
+                        <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-square-root-variable text-indigo-400"></i> Mathematical Relations
+                        </h3>
+
+                        <div class="space-y-3 text-xs">
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 overflow-x-auto overflow-y-hidden custom-scrollbar">
+                                <div class="text-slate-400 mb-1">1. Bubble Arc Length (\( s \))</div>
+                                <div class="text-emerald-300 text-[15px] py-1">
+                                    \[ s = n \cdot d \]
+                                </div>
+                                <div class="text-[11px] text-slate-500 mt-1">where \( n \) = divisions shifted, \( d \) = length of 1 division</div>
+                            </div>
+
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 overflow-x-auto overflow-y-hidden custom-scrollbar">
+                                <div class="text-slate-400 mb-1">2. Total Angle Subtended (\( \theta \))</div>
+                                <div class="text-indigo-300 text-[15px] py-1">
+                                    \[ \theta = \frac{s}{R} = \frac{S}{D} \text{ (rad)} \]
+                                </div>
+                                <div class="text-cyan-300 text-[15px] py-1 border-t border-slate-800/80 mt-1 pt-2">
+                                    \[ \theta'' = \frac{S}{D \cdot \sin(1'')} \approx \frac{S \cdot 206265}{D} \]
+                                </div>
+                                <div class="text-[11px] text-slate-500 mt-2">where \( S \) = staff reading diff, \( D \) = sight distance</div>
+                            </div>
+
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 overflow-x-auto overflow-y-hidden custom-scrollbar">
+                                <div class="text-slate-400 mb-1">3. Sensitivity per Division (\( \alpha'' \))</div>
+                                <div class="text-amber-300 text-[15px] py-1">
+                                    \[ \alpha'' = \frac{\theta''}{n} = \frac{S}{n \cdot D \cdot \sin(1'')} \]
+                                </div>
+                                <div class="text-emerald-300 text-[15px] py-1 border-t border-slate-800/80 mt-1 pt-2">
+                                    \[ R = \frac{n \cdot d \cdot D}{S} = \frac{d}{\alpha_{\text{rad}}} \]
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Computed Realtime Outputs -->
+                    <div class="glass-panel p-5 rounded-2xl border border-emerald-500/20 bg-emerald-950/10 space-y-3">
+                        <div class="text-xs font-bold text-emerald-400 uppercase tracking-wide">Live Calculated Bubble Tube Parameters</div>
+                        
+                        <div class="grid grid-cols-2 gap-3 text-xs">
+                            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                                <div class="text-slate-400 text-[11px]">Staff Reading Shift (\( S \))</div>
+                                <div class="text-lg font-bold font-mono text-emerald-300 mt-0.5" id="calc-staff-S">0.030 m</div>
+                            </div>
+                            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                                <div class="text-slate-400 text-[11px]">Curvature Radius (\( R \))</div>
+                                <div class="text-lg font-bold font-mono text-cyan-300 mt-0.5" id="calc-radius-R">20.00 m</div>
+                            </div>
+                            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                                <div class="text-slate-400 text-[11px]">Sensitivity (\( \alpha'' \))</div>
+                                <div class="text-lg font-bold font-mono text-amber-300 mt-0.5" id="calc-sens-alpha">20.63" / div</div>
+                            </div>
+                            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                                <div class="text-slate-400 text-[11px]">Arc Displacement (\( s \))</div>
+                                <div class="text-lg font-bold font-mono text-indigo-300 mt-0.5" id="calc-arc-s">6.00 mm</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: CALCULATOR & REFERENCE -->
+        <section id="section-calculator" class="tab-content hidden space-y-6">
+            <!-- Header Banner -->
+            <div class="glass-panel p-6 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950/30">
+                <div class="max-w-3xl">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 mb-3">
+                        <i class="fa-solid fa-calculator text-xs"></i> Surveying Engineering Tool
+                    </span>
+                    <h2 class="text-2xl font-bold text-white tracking-tight mb-2">Formula Reference & Interactive Field Calculator</h2>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        Use these dedicated interactive tools to calculate error corrections or bubble tube radius of curvature directly for custom surveying parameters.
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Calculator 1: Horizontal Circle Error Calculator -->
+                <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-5">
+                    <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                        <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 flex items-center justify-center font-bold">1</div>
+                        <div>
+                            <h3 class="text-base font-bold text-white">Horizontal Circle Error Calculator</h3>
+                            <p class="text-xs text-slate-400">Compute collimation & trunnion axis error for any inclination</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Axis Error Deviation (\( e \))</label>
+                                <div class="relative">
+                                    <input type="number" id="calc-input-e" value="30" class="w-full bg-slate-950 border border-slate-800 text-white text-xs rounded-xl px-3 py-2.5 code-font focus:outline-none focus:border-cyan-500">
+                                    <span class="absolute right-3 top-2.5 text-xs text-slate-500">arcsec (")</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Vertical Altitude Angle (\( \alpha \))</label>
+                                <div class="relative">
+                                    <input type="number" id="calc-input-alpha" value="35" class="w-full bg-slate-950 border border-slate-800 text-white text-xs rounded-xl px-3 py-2.5 code-font focus:outline-none focus:border-cyan-500">
+                                    <span class="absolute right-3 top-2.5 text-xs text-slate-500">deg (°)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button onclick="runCircleErrorCalc()" class="w-full py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-blue-600/20 transition">
+                            <i class="fa-solid fa-play mr-1.5"></i> Calculate Errors
+                        </button>
+
+                        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3 text-xs">
+                            <div class="flex justify-between items-center border-b border-slate-800/80 pb-2">
+                                <span class="text-slate-400">Collimation Error (\( e \cdot \sec \alpha \)):</span>
+                                <span id="tool-res-collimation" class="font-bold code-font text-cyan-300 text-sm">36.62"</span>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-slate-800/80 pb-2">
+                                <span class="text-slate-400">Trunnion Axis Error (\( e \cdot \tan \alpha \)):</span>
+                                <span id="tool-res-trunnion" class="font-bold code-font text-rose-300 text-sm">21.01"</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">Combined Maximum Error Bound:</span>
+                                <span id="tool-res-combined" class="font-bold code-font text-amber-300 text-sm">57.63"</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Calculator 2: Level Tube Sensitivity Calculator -->
+                <div class="glass-panel p-6 rounded-2xl border border-slate-800 space-y-5">
+                    <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center font-bold">2</div>
+                        <div>
+                            <h3 class="text-base font-bold text-white">Level Tube Sensitivity Calculator</h3>
+                            <p class="text-xs text-slate-400">Compute radius of curvature \( R \) & sensitivity per division \( \alpha'' \)</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Sight Distance (\( D \))</label>
+                                <div class="relative">
+                                    <input type="number" id="calc-input-D" value="120" class="w-full bg-slate-950 border border-slate-800 text-white text-xs rounded-xl px-3 py-2.5 code-font focus:outline-none focus:border-emerald-500">
+                                    <span class="absolute right-3 top-2.5 text-xs text-slate-500">meters</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Staff Reading Offset (\( S \))</label>
+                                <div class="relative">
+                                    <input type="number" id="calc-input-S" value="0.042" step="0.001" class="w-full bg-slate-950 border border-slate-800 text-white text-xs rounded-xl px-3 py-2.5 code-font focus:outline-none focus:border-emerald-500">
+                                    <span class="absolute right-3 top-2.5 text-xs text-slate-500">meters</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Bubble Movement (\( n \))</label>
+                                <div class="relative">
+                                    <input type="number" id="calc-input-n" value="4" class="w-full bg-slate-950 border border-slate-800 text-white text-xs rounded-xl px-3 py-2.5 code-font focus:outline-none focus:border-emerald-500">
+                                    <span class="absolute right-3 top-2.5 text-xs text-slate-500">divisions</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Division Pitch (\( d \))</label>
+                                <div class="relative">
+                                    <input type="number" id="calc-input-d" value="2.0" step="0.1" class="w-full bg-slate-950 border border-slate-800 text-white text-xs rounded-xl px-3 py-2.5 code-font focus:outline-none focus:border-emerald-500">
+                                    <span class="absolute right-3 top-2.5 text-xs text-slate-500">mm</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button onclick="runBubbleCalc()" class="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-emerald-600/20 transition">
+                            <i class="fa-solid fa-play mr-1.5"></i> Compute Sensitivity Parameters
+                        </button>
+
+                        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3 text-xs">
+                            <div class="flex justify-between items-center border-b border-slate-800/80 pb-2">
+                                <span class="text-slate-400">Total Angle Subtended (\( \theta'' \)):</span>
+                                <span id="tool-res-theta" class="font-bold code-font text-cyan-300 text-sm">72.19"</span>
+                            </div>
+                            <div class="flex justify-between items-center border-b border-slate-800/80 pb-2">
+                                <span class="text-slate-400">Sensitivity per Division (\( \alpha'' \)):</span>
+                                <span id="tool-res-alpha" class="font-bold code-font text-amber-300 text-sm">18.05" / div</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-400">Radius of Curvature (\( R \)):</span>
+                                <span id="tool-res-R" class="font-bold code-font text-emerald-300 text-sm">22.86 meters</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Formula Quick Sheet -->
+            <div class="glass-panel p-6 rounded-2xl border border-slate-800 mt-6">
+                <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-book-bookmark text-indigo-400"></i> Summary Engineering Reference Sheet
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                    <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 flex flex-col justify-between">
+                        <div class="font-semibold text-blue-400 mb-2">Collimation Error</div>
+                        <div class="text-slate-200 text-center py-2 bg-slate-950 rounded">
+                            \[ E = e \cdot \sec\alpha \]
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-2">Affects horizontal readings when line of sight is elevated and non-perpendicular to horizontal axis.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 flex flex-col justify-between">
+                        <div class="font-semibold text-rose-400 mb-2">Trunnion Axis Error</div>
+                        <div class="text-slate-200 text-center py-2 bg-slate-950 rounded">
+                            \[ E = e \cdot \tan\alpha \]
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-2">Affects horizontal readings when horizontal axis is inclined by angle \( e \) from true horizontal.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 flex flex-col justify-between">
+                        <div class="font-semibold text-emerald-400 mb-2">Bubble Tube Sensitivity</div>
+                        <div class="text-slate-200 text-center py-2 bg-slate-950 rounded overflow-hidden">
+                            \[ \alpha'' = \frac{S}{n \cdot D \cdot \sin 1''} \]
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-2">Measures angular deviation per div shift. Radius \( R = \frac{n \cdot d \cdot D}{S} \).</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 bg-slate-950 py-4 text-center text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto px-4">
+            Surveying & Transportation Engineering Module • Theodolite Mechanics & Level Sensitivity
+        </div>
+    </footer>
+
+    <script>
+        let activeTab = 'geometry';
+        let errorChart = null;
+
+        // Interactive 3D Canvas camera variables
+        let cameraRotX = 0.4;
+        let cameraRotY = 0.8;
+        let isDraggingGeo = false;
+        let previousMouseX = 0;
+        let previousMouseY = 0;
+
+        function resizeGeometryCanvas() {
+            const canvas = document.getElementById('geometryCanvas');
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+                renderGeometryCanvas();
+            }
+        }
+
+        function resizeBubbleCanvas() {
+            const canvas = document.getElementById('bubbleCanvas');
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+                renderBubbleCanvas();
+            }
+        }
+
+        function switchTab(tabId) {
+            activeTab = tabId;
+            document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('text-blue-400', 'bg-blue-500/10', 'border', 'border-blue-500/30', 'font-semibold', 'shadow-sm');
+                btn.classList.add('text-slate-400');
+            });
+
+            const selectedSection = document.getElementById(`section-${tabId}`);
+            if (selectedSection) selectedSection.classList.remove('hidden');
+
+            const selectedBtn = document.getElementById(`tab-${tabId}`);
+            if (selectedBtn) {
+                selectedBtn.classList.remove('text-slate-400');
+                selectedBtn.classList.add('text-blue-400', 'bg-blue-500/10', 'border', 'border-blue-500/30', 'font-semibold', 'shadow-sm');
+            }
+
+            // Ensure layout updates before resizing canvases (fixes 0x0 canvas bug)
+            setTimeout(() => {
+                if (tabId === 'geometry') resizeGeometryCanvas();
+                if (tabId === 'errors' && errorChart) errorChart.resize();
+                if (tabId === 'bubble') resizeBubbleCanvas();
+            }, 10);
+        }
+
+        function initGeometryCanvas() {
+            const canvas = document.getElementById('geometryCanvas');
+            if (!canvas) return;
+
+            window.addEventListener('resize', resizeGeometryCanvas);
+            resizeGeometryCanvas();
+
+            // Mouse / Touch Controls for Camera Rotation
+            canvas.addEventListener('mousedown', (e) => {
+                isDraggingGeo = true;
+                previousMouseX = e.clientX;
+                previousMouseY = e.clientY;
+            });
+
+            window.addEventListener('mouseup', () => isDraggingGeo = false);
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (!isDraggingGeo) return;
+                const deltaX = e.clientX - previousMouseX;
+                const deltaY = e.clientY - previousMouseY;
+
+                cameraRotY += deltaX * 0.01;
+                cameraRotX += deltaY * 0.01;
+                
+                // Limit pitch
+                cameraRotX = Math.max(-Math.PI / 2 + 0.1, Math.min(Math.PI / 2 - 0.1, cameraRotX));
+
+                previousMouseX = e.clientX;
+                previousMouseY = e.clientY;
+
+                renderGeometryCanvas();
+            });
+
+            // Input Slider listeners
+            document.getElementById('geo-elevation').addEventListener('input', (e) => {
+                document.getElementById('geo-elevation-val').innerText = e.target.value;
+                renderGeometryCanvas();
+            });
+            document.getElementById('geo-azimuth').addEventListener('input', (e) => {
+                document.getElementById('geo-azimuth-val').innerText = e.target.value;
+                renderGeometryCanvas();
+            });
+            document.getElementById('geo-tilt').addEventListener('input', (e) => {
+                document.getElementById('geo-tilt-val').innerText = e.target.value;
+                renderGeometryCanvas();
+            });
+        }
+
+        function resetGeometryCamera() {
+            cameraRotX = 0.4;
+            cameraRotY = 0.8;
+            document.getElementById('geo-elevation').value = 20;
+            document.getElementById('geo-azimuth').value = 45;
+            document.getElementById('geo-tilt').value = 0;
+            document.getElementById('geo-elevation-val').innerText = '20';
+            document.getElementById('geo-azimuth-val').innerText = '45';
+            document.getElementById('geo-tilt-val').innerText = '0';
+            renderGeometryCanvas();
+        }
+
+        function renderGeometryCanvas() {
+            const canvas = document.getElementById('geometryCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const cx = w / 2;
+            const cy = h / 2 + 20;
+            const scale = Math.min(w, h) * 0.35;
+
+            // Simple 3D projection
+            function project(x, y, z) {
+                // Rotate Y
+                const cosY = Math.cos(cameraRotY);
+                const sinY = Math.sin(cameraRotY);
+                const x1 = x * cosY - z * sinY;
+                const z1 = x * sinY + z * cosY;
+
+                // Rotate X
+                const cosX = Math.cos(cameraRotX);
+                const sinX = Math.sin(cameraRotX);
+                const y2 = y * cosX - z1 * sinX;
+                const z2 = y * sinX + z1 * cosX;
+
+                const factor = 400 / (400 + z2);
+                return {
+                    px: cx + x1 * factor * scale,
+                    py: cy - y2 * factor * scale
+                };
+            }
+
+            // Draw Ground Base Circle / Ring
+            ctx.beginPath();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.5;
+            const ringSegments = 40;
+            for (let i = 0; i <= ringSegments; i++) {
+                const ang = (i / ringSegments) * Math.PI * 2;
+                const pt = project(Math.cos(ang) * 0.8, -0.6, Math.sin(ang) * 0.8);
+                if (i === 0) ctx.moveTo(pt.px, pt.py);
+                else ctx.lineTo(pt.px, pt.py);
+            }
+            ctx.stroke();
+
+            // Fetch Telescope Angles
+            const elevationDeg = parseFloat(document.getElementById('geo-elevation').value);
+            const azimuthDeg = parseFloat(document.getElementById('geo-azimuth').value);
+            const tiltDeg = parseFloat(document.getElementById('geo-tilt').value);
+
+            const elevRad = (elevationDeg * Math.PI) / 180;
+            const azimRad = (azimuthDeg * Math.PI) / 180;
+            const tiltRad = (tiltDeg * Math.PI) / 180;
+
+            // 1. VERTICAL AXIS (Azimuth Axis) - Green
+            const vTop = project(0, 1.1, 0);
+            const vBot = project(0, -0.8, 0);
+            
+            ctx.beginPath();
+            ctx.strokeStyle = '#10b981'; // Emerald
+            ctx.lineWidth = 3;
+            ctx.setLineDash([4, 4]);
+            ctx.moveTo(vBot.px, vBot.py);
+            ctx.lineTo(vTop.px, vTop.py);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 2. HORIZONTAL AXIS (Trunnion Axis) - Red
+            // Rotates with Azimuth + Tilt
+            const hx = Math.cos(azimRad) * Math.cos(tiltRad);
+            const hy = Math.sin(tiltRad);
+            const hz = Math.sin(azimRad) * Math.cos(tiltRad);
+
+            const hStart = project(-hx * 0.8, -hy * 0.8, -hz * 0.8);
+            const hEnd = project(hx * 0.8, hy * 0.8, hz * 0.8);
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#f43f5e'; // Rose
+            ctx.lineWidth = 3;
+            ctx.moveTo(hStart.px, hStart.py);
+            ctx.lineTo(hEnd.px, hEnd.py);
+            ctx.stroke();
+
+            // 3. LINE OF SIGHT (Collimation Axis) - Cyan
+            // Perpendicular to Trunnion Axis, elevated by elevRad
+            const sightLength = 1.0;
+            // Direction vector for line of sight
+            const lx = -Math.sin(azimRad) * Math.cos(elevRad);
+            const ly = Math.sin(elevRad);
+            const lz = Math.cos(azimRad) * Math.cos(elevRad);
+
+            const sStart = project(-lx * sightLength, -ly * sightLength, -lz * sightLength);
+            const sEnd = project(lx * sightLength, ly * sightLength, lz * sightLength);
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#06b6d4'; // Cyan
+            ctx.lineWidth = 3.5;
+            ctx.moveTo(sStart.px, sStart.py);
+            ctx.lineTo(sEnd.px, sEnd.py);
+            ctx.stroke();
+
+            // Draw Telescope Tube
+            const tBox = project(0, 0, 0);
+            const tEnd = project(lx * 0.4, ly * 0.4, lz * 0.4);
+            ctx.beginPath();
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 10;
+            ctx.lineCap = 'round';
+            ctx.moveTo(tBox.px, tBox.py);
+            ctx.lineTo(tEnd.px, tEnd.py);
+            ctx.stroke();
+
+            // 4. INSTRUMENTAL CENTER NODE
+            const centerPt = project(0, 0, 0);
+            ctx.beginPath();
+            ctx.fillStyle = '#38bdf8';
+            ctx.arc(centerPt.px, centerPt.py, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Center Label
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.fillText('Instrumental Center', centerPt.px + 10, centerPt.py - 5);
+        }
+
+        function initErrorModule() {
+            const ctx = document.getElementById('errorChartCanvas').getContext('2d');
+            
+            errorChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 17}, (_, i) => i * 5), // 0 to 80 deg
+                    datasets: [
+                        {
+                            label: 'Collimation Error (e · sec α)',
+                            borderColor: '#06b6d4',
+                            backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                            borderWidth: 2.5,
+                            data: [],
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Trunnion Axis Error (e · tan α)',
+                            borderColor: '#f43f5e',
+                            backgroundColor: 'rgba(244, 63, 94, 0.1)',
+                            borderWidth: 2.5,
+                            data: [],
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Altitude Angle α (degrees)', color: '#94a3b8', font: { size: 11 } },
+                            ticks: { color: '#64748b' },
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                        },
+                        y: {
+                            title: { display: true, text: 'Error Magnitude (arcseconds)', color: '#94a3b8', font: { size: 11 } },
+                            ticks: { color: '#64748b' },
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#cbd5e1', font: { size: 11, family: 'Inter' } }
+                        }
+                    }
+                }
+            });
+
+            document.getElementById('sim-e-sec').addEventListener('input', updateErrorChartAndMetrics);
+            document.getElementById('sim-alpha-slider').addEventListener('input', (e) => {
+                document.getElementById('sim-alpha-val').innerText = e.target.value + '°';
+                document.querySelectorAll('.sim-alpha-text').forEach(el => el.innerText = e.target.value);
+                updateErrorChartAndMetrics();
+            });
+
+            updateErrorChartAndMetrics();
+        }
+
+        function updateErrorChartAndMetrics() {
+            const eSec = parseFloat(document.getElementById('sim-e-sec').value) || 0;
+            const alphaDeg = parseFloat(document.getElementById('sim-alpha-slider').value) || 0;
+            const alphaRad = (alphaDeg * Math.PI) / 180;
+
+            // Calculations
+            const secAlpha = 1 / Math.cos(alphaRad);
+            const tanAlpha = Math.tan(alphaRad);
+
+            const colErr = eSec * secAlpha;
+            const truErr = eSec * tanAlpha;
+
+            // Update Metrics Cards
+            document.getElementById('res-err-collimation').innerText = colErr.toFixed(2) + '"';
+            document.getElementById('res-err-trunnion').innerText = truErr.toFixed(2) + '"';
+
+            document.getElementById('factor-sec').innerText = secAlpha.toFixed(3);
+            document.getElementById('factor-tan').innerText = tanAlpha.toFixed(3);
+
+            document.getElementById('inc-sec').innerText = '+' + (colErr - eSec).toFixed(2) + '"';
+            document.getElementById('inc-tan').innerText = truErr.toFixed(2) + '"';
+
+            // Update Chart
+            if (errorChart) {
+                const collimationData = [];
+                const trunnionData = [];
+
+                for (let a = 0; a <= 80; a += 5) {
+                    const rad = (a * Math.PI) / 180;
+                    collimationData.push(eSec / Math.cos(rad));
+                    trunnionData.push(eSec * Math.tan(rad));
+                }
+
+                errorChart.data.datasets[0].data = collimationData;
+                errorChart.data.datasets[1].data = trunnionData;
+                errorChart.update();
+            }
+        }
+
+        function initBubbleModule() {
+            const canvas = document.getElementById('bubbleCanvas');
+            if (!canvas) return;
+
+            window.addEventListener('resize', resizeBubbleCanvas);
+            resizeBubbleCanvas();
+
+            document.getElementById('bubble-dist-slider').addEventListener('input', (e) => {
+                document.getElementById('bubble-dist-val').innerText = e.target.value + ' m';
+                renderBubbleCanvas();
+            });
+
+            document.getElementById('bubble-shift-slider').addEventListener('input', (e) => {
+                document.getElementById('bubble-shift-val').innerText = parseFloat(e.target.value).toFixed(1);
+                renderBubbleCanvas();
+            });
+
+            document.getElementById('bubble-d-select').addEventListener('change', renderBubbleCanvas);
+        }
+
+        function renderBubbleCanvas() {
+            const canvas = document.getElementById('bubbleCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+            
+            // Prevent drawing if container is collapsed
+            if (w === 0 || h === 0) return;
+
+            const D = parseFloat(document.getElementById('bubble-dist-slider').value) || 100;
+            const n = parseFloat(document.getElementById('bubble-shift-slider').value) || 0;
+            const d = parseFloat(document.getElementById('bubble-d-select').value) || 2;
+
+            // Theoretical constant sensitivity e.g., 20 arcsec per division
+            const alphaArcsec = 20.6265; // ~20.6" / div -> R = 20m for 2mm
+            const alphaRad = (alphaArcsec * Math.PI) / (180 * 3600);
+
+            // Total angle
+            const thetaRad = n * alphaRad;
+            const thetaArcsec = n * alphaArcsec;
+
+            // Staff Intercept S = D * tan(theta)
+            const S = D * Math.tan(thetaRad); // in meters
+            const s_mm = n * d; // bubble arc movement in mm
+            const R_m = (d / 1000) / alphaRad; // Radius of curvature in meters
+
+            // Update UI Card Values
+            document.getElementById('calc-staff-S').innerText = S.toFixed(3) + ' m';
+            document.getElementById('calc-radius-R').innerText = R_m.toFixed(2) + ' m';
+            document.getElementById('calc-sens-alpha').innerText = alphaArcsec.toFixed(2) + '" / div';
+            document.getElementById('calc-arc-s').innerText = s_mm.toFixed(2) + ' mm';
+            document.getElementById('bubble-readout-angle').innerText = `θ = ${thetaArcsec.toFixed(1)}" (${(thetaRad * 1000).toFixed(3)} mrad)`;
+
+            // --- DRAWING GRAPHICS ---
+            // 1. Level Tube Curved Vessel (Top Half of Canvas)
+            const tubeCenterX = w / 2; // Dynamically center
+            const tubeCenterY = 60;
+            const tubeW = Math.min(240, w - 40); // Responsive width
+            const tubeH = 36;
+
+            // Draw Curved Tube Outline
+            ctx.save();
+            ctx.translate(tubeCenterX, tubeCenterY);
+
+            // Outer Glass Tube
+            ctx.beginPath();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.roundRect(-tubeW / 2, -tubeH / 2, tubeW, tubeH, 18);
+            ctx.fill();
+            ctx.stroke();
+
+            // Tube Graduations (Divisions)
+            const numDivs = 10;
+            const divSpacing = tubeW / (numDivs + 2);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1;
+            for (let i = -numDivs / 2; i <= numDivs / 2; i++) {
+                const x = i * divSpacing;
+                const isCenter = i === 0;
+                ctx.beginPath();
+                ctx.moveTo(x, -tubeH / 2 + 2);
+                ctx.lineTo(x, -tubeH / 2 + (isCenter ? 12 : 7));
+                ctx.stroke();
+            }
+
+            // Bubble
+            const bubbleWidth = divSpacing * 2.5;
+            // Scale horizontal shift visually
+            const bubbleX = n * (divSpacing * 0.8); 
+            
+            ctx.beginPath();
+            ctx.fillStyle = 'rgba(52, 211, 153, 0.85)'; // Emerald liquid bubble
+            ctx.shadowColor = '#10b981';
+            ctx.shadowBlur = 10;
+            ctx.roundRect(bubbleX - bubbleWidth / 2, -tubeH / 2 + 5, bubbleWidth, tubeH - 10, 12);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // Center Mark
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '10px Inter';
+            ctx.fillText('Center', -16, tubeH / 2 + 14);
+            ctx.restore();
+
+            // 2. Sight Line Diagram & Leveling Rod (Bottom Half of Canvas)
+            const eyeX = Math.max(30, w * 0.1);
+            const eyeY = h - 40;
+            const rodX = Math.min(w - 30, w * 0.9);
+            const rodBaseY = h - 15;
+            const rodHeight = Math.min(150, h - tubeCenterY - 40);
+
+            // Staff / Rod
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(rodX - 8, rodBaseY - rodHeight, 16, rodHeight);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1;
+
+            // Rod Graduations
+            for (let y = rodBaseY; y >= rodBaseY - rodHeight; y -= 12) {
+                ctx.fillStyle = ((rodBaseY - y) / 12) % 2 === 0 ? '#ef4444' : '#0f172a';
+                ctx.fillRect(rodX - 7, y - 10, 14, 10);
+            }
+
+            // Ideal Horizontal Line
+            ctx.beginPath();
+            ctx.strokeStyle = '#64748b';
+            ctx.setLineDash([4, 4]);
+            ctx.moveTo(eyeX, eyeY);
+            ctx.lineTo(rodX, eyeY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Inclined Line of Sight (Tilted by theta)
+            // Visual exaggeration scale for visibility bounded so it doesn't leave the canvas
+            const maxVisualShift = rodHeight * 0.8;
+            const visualSlope = Math.min(maxVisualShift, (n * 5)); 
+            const targetY = eyeY - visualSlope;
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#10b981'; // Emerald sight ray
+            ctx.lineWidth = 2;
+            ctx.moveTo(eyeX, eyeY);
+            ctx.lineTo(rodX, targetY);
+            ctx.stroke();
+
+            // Staff Intercept Bracket (S)
+            if (n > 0) {
+                ctx.beginPath();
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2;
+                ctx.moveTo(rodX + 18, eyeY);
+                ctx.lineTo(rodX + 18, targetY);
+                ctx.stroke();
+                
+                // Draw bracket ticks
+                ctx.moveTo(rodX + 15, eyeY); ctx.lineTo(rodX + 21, eyeY);
+                ctx.moveTo(rodX + 15, targetY); ctx.lineTo(rodX + 21, targetY);
+                ctx.stroke();
+
+                ctx.fillStyle = '#f59e0b';
+                ctx.font = 'bold 11px Inter';
+                // Adjust text position leftward dynamically if it approaches the right edge
+                const textX = (rodX + 25 > w - 40) ? rodX - 60 : rodX + 25;
+                ctx.fillText(`S = ${S.toFixed(3)}m`, textX, (eyeY + targetY) / 2 + 4);
+            }
+
+            // Instrument Pivot Icon
+            ctx.beginPath();
+            ctx.fillStyle = '#3b82f6';
+            ctx.arc(eyeX, eyeY, 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function runCircleErrorCalc() {
+            const e = parseFloat(document.getElementById('calc-input-e').value) || 0;
+            const alpha = parseFloat(document.getElementById('calc-input-alpha').value) || 0;
+            const rad = (alpha * Math.PI) / 180;
+
+            const colErr = e / Math.cos(rad);
+            const truErr = e * Math.tan(rad);
+            const combined = colErr + truErr;
+
+            document.getElementById('tool-res-collimation').innerText = colErr.toFixed(2) + '"';
+            document.getElementById('tool-res-trunnion').innerText = truErr.toFixed(2) + '"';
+            document.getElementById('tool-res-combined').innerText = combined.toFixed(2) + '"';
+        }
+
+        function runBubbleCalc() {
+            const D = parseFloat(document.getElementById('calc-input-D').value) || 100;
+            const S = parseFloat(document.getElementById('calc-input-S').value) || 0.03;
+            const n = parseFloat(document.getElementById('calc-input-n').value) || 3;
+            const d_mm = parseFloat(document.getElementById('calc-input-d').value) || 2;
+
+            if (D <= 0 || n <= 0) return;
+
+            const d_m = d_mm / 1000;
+            const thetaRad = S / D;
+            const thetaArcsec = thetaRad * 206264.806247;
+            const alphaArcsec = thetaArcsec / n;
+            const R = (n * d_m * D) / S;
+
+            document.getElementById('tool-res-theta').innerText = thetaArcsec.toFixed(2) + '"';
+            document.getElementById('tool-res-alpha').innerText = alphaArcsec.toFixed(2) + '" / div';
+            document.getElementById('tool-res-R').innerText = R.toFixed(2) + ' meters';
+        }
+
+        // Initialize modules on load
+        window.onload = function() {
+            initGeometryCanvas();
+            initErrorModule();
+            initBubbleModule();
+        };
+    </script>
+</body>
+</html>
